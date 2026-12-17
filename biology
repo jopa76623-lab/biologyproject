@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Клітина-місто — Мультяшна біологія</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(circle at 15% 20%, #e0f2fe 0%, transparent 45%),
+                        radial-gradient(circle at 85% 80%, #dcfce7 0%, transparent 45%),
+                        linear-gradient(135deg, #bae6fd 0%, #fef9c3 50%, #bbf7d0 100%);
+            min-height: 100vh;
+            margin: 0;
+            overflow-x: hidden;
+        }
+        .toon-card {
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+            border: 3.5px solid #1e293b;
+            border-radius: 26px;
+            box-shadow: 0 10px 0 #1e293b, 0 18px 30px rgba(15, 23, 42, 0.14);
+        }
+        .toon-btn {
+            border: 3px solid #1e293b;
+            border-radius: 16px;
+            box-shadow: 0 5px 0 #1e293b, inset 0 2px 0 rgba(255, 255, 255, 0.6);
+            transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .toon-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 0 #1e293b, inset 0 2px 0 rgba(255, 255, 255, 0.8);
+            filter: brightness(1.03);
+        }
+        .toon-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #1e293b, inset 0 1px 0 rgba(255, 255, 255, 0.4);
+        }
+        .toon-btn.active-tab {
+            background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+            color: #1e293b;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: manipulation;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.85); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-in {
+            animation: popIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+    </style>
+</head>
+<body class="p-3 sm:p-5 flex flex-col items-center">
+
+    <!-- Заголовок -->
+    <header class="w-full max-w-4xl flex flex-col sm:flex-row items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-amber-300 border-4 border-slate-800 shadow-[0_4px_0_#1e293b] flex items-center justify-center text-2xl">
+                🧬
+            </div>
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-black text-slate-900 leading-none">Клітина-місто</h1>
+                <p class="text-sm font-bold text-slate-700">Мультяшний путівник по біології</p>
+            </div>
+        </div>
+        <div id="stepBadge" class="px-4 py-1.5 bg-white border-3 border-slate-800 rounded-full font-extrabold text-sm text-slate-800 shadow-[0_3px_0_#1e293b]">
+            Екран 1 з 3: Навчання
+        </div>
+    </header>
+
+    <!-- ================== ЕКРАН 1: НАВЧАННЯ ================== -->
+    <main id="screenLearn" class="w-full max-w-4xl flex flex-col gap-4">
+        <!-- Перемикач режимів -->
+        <div class="flex flex-wrap justify-center gap-2 sm:gap-3">
+            <button data-view="city" class="view-tab toon-btn active-tab bg-white px-4 py-2 text-sm sm:text-base">
+                🏙️ Місто
+            </button>
+            <button data-view="plant" class="view-tab toon-btn bg-white px-4 py-2 text-sm sm:text-base">
+                🌿 Рослина
+            </button>
+            <button data-view="animal" class="view-tab toon-btn bg-white px-4 py-2 text-sm sm:text-base">
+                🐾 Тварина
+            </button>
+        </div>
+
+        <!-- Підказка -->
+        <p id="learnHint" class="text-center font-extrabold text-slate-800 bg-white/80 rounded-full py-1.5 px-4 mx-auto border-2 border-slate-800 text-sm sm:text-base">
+            👆 Натискай на будь-який об'єкт, щоб дізнатися його секрет!
+        </p>
+
+        <!-- Полотно Canvas та фото клітин -->
+        <div class="toon-card overflow-hidden relative bg-sky-200" style="height: 410px;">
+            <canvas id="cityCanvas"></canvas>
+            <img id="cellPhoto" src="" alt="Схема клітини" class="hidden absolute inset-0 w-full h-full object-contain bg-white p-2">
+            <!-- Кнопка вибору фото з пристрою (видна лише для Рослини/Тварини) -->
+            <label id="uploadPhotoLabel" class="hidden absolute bottom-3 right-3 toon-btn bg-amber-300 hover:bg-amber-200 text-slate-900 px-3 py-1.5 text-xs sm:text-sm cursor-pointer">
+                📷 Вибрати фото
+                <input id="uploadPhotoInput" type="file" accept="image/*" class="hidden">
+            </label>
+        </div>
+
+        <!-- Картка пояснення -->
+        <div id="infoCard" class="toon-card p-4 sm:p-5 bg-amber-50 pop-in">
+            <div class="flex items-start gap-3 sm:gap-4">
+                <div id="infoEmoji" class="w-14 h-14 shrink-0 rounded-2xl bg-white border-3 border-slate-800 flex items-center justify-center text-3xl shadow-[0_3px_0_#1e293b]">
+                    🏛️
+                </div>
+                <div class="flex-1">
+                    <h2 id="infoTitle" class="text-xl sm:text-2xl font-black text-slate-900">Обери органелу!</h2>
+                    <div class="grid sm:grid-cols-2 gap-3 mt-2">
+                        <div class="bg-white rounded-xl p-3 border-2 border-slate-800">
+                            <div class="text-xs font-black uppercase text-amber-600 mb-1">🏙️ Що це в місті:</div>
+                            <p id="infoCity" class="text-sm font-bold text-slate-700">Натисни на будівлю або частину клітини на малюнку вище.</p>
+                        </div>
+                        <div class="bg-white rounded-xl p-3 border-2 border-slate-800">
+                            <div class="text-xs font-black uppercase text-emerald-600 mb-1">🔬 У живій клітині:</div>
+                            <p id="infoBio" class="text-sm font-bold text-slate-700">Тут з'явиться просте й точне біологічне пояснення!</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Кнопка переходу до гри -->
+        <div class="flex justify-center mt-1 mb-6">
+            <button id="btnStartQuiz" class="toon-btn bg-emerald-400 hover:bg-emerald-300 text-slate-900 text-lg sm:text-xl px-8 py-3.5">
+                🚀 Я все вивчив — почати гру!
+            </button>
+        </div>
+    </main>
+
+    <!-- ================== ЕКРАН 2: ВІКТОРИНА ================== -->
+    <section id="screenQuiz" class="hidden w-full max-w-2xl flex-col gap-4 mb-6">
+        <div class="toon-card p-5 sm:p-7 bg-white relative overflow-hidden">
+            <!-- Прогрес -->
+            <div class="flex items-center justify-between mb-3">
+                <span id="quizCounter" class="font-black text-slate-800 bg-sky-200 border-2 border-slate-800 rounded-full px-3 py-1 text-sm">
+                    Питання 1 / 8
+                </span>
+                <span id="quizScore" class="font-black text-slate-800 bg-amber-200 border-2 border-slate-800 rounded-full px-3 py-1 text-sm">
+                    ⭐ Бали: 0
+                </span>
+            </div>
+
+            <!-- Шкала прогресу -->
+            <div class="w-full h-4 bg-slate-200 rounded-full border-2 border-slate-800 overflow-hidden mb-5">
+                <div id="quizProgressBar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 12.5%;"></div>
+            </div>
+
+            <!-- Питання -->
+            <div class="bg-sky-100 border-3 border-slate-800 rounded-2xl p-4 sm:p-5 mb-5 text-center">
+                <div id="quizEmoji" class="text-4xl mb-2">⚡</div>
+                <h2 id="quizQuestion" class="text-lg sm:text-xl font-black text-slate-900 leading-snug">
+                    Завантаження питання...
+                </h2>
+            </div>
+
+            <!-- 4 варіанти відповідей -->
+            <div id="quizOptions" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- Генеруються через JS -->
+            </div>
+
+            <!-- Плашка відгуку -->
+            <div id="quizFeedback" class="hidden mt-4 p-3.5 rounded-2xl border-3 border-slate-800 font-extrabold text-center text-sm sm:text-base pop-in">
+            </div>
+        </div>
+
+        <div class="flex justify-center">
+            <button id="btnBackToLearn" class="toon-btn bg-white px-5 py-2 text-sm text-slate-700">
+                ← Повернутися до схеми
+            </button>
+        </div>
+    </section>
+
+    <!-- ================== ЕКРАН 3: ФІНАЛ ================== -->
+    <section id="screenEnd" class="hidden w-full max-w-2xl flex-col items-center gap-4 mb-8 relative">
+        <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50" style="width:100vw;height:100vh;"></canvas>
+
+        <div class="toon-card w-full p-6 sm:p-8 bg-amber-100 text-center relative z-10">
+            <div class="text-6xl mb-3">🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-black text-slate-900">Ура! Ти врятував Клітину-місто!</h2>
+            <p id="finalStats" class="font-extrabold text-slate-700 text-lg mt-2 mb-6">Ти правильно виконав 8 із 8 завдань!</p>
+
+            <button id="btnRestart" class="toon-btn bg-emerald-400 hover:bg-emerald-300 text-slate-900 text-lg px-8 py-3">
+                🔄 Зіграти ще раз
+            </button>
+        </div>
+    </section>
+
+    <script>
+        // ==================== ДАНІ ОРГАНЕЛ ====================
+        const ORGANELLES = [
+            {
+                id: 'nucleus',
+                emoji: '🏛️',
+                name: 'Ядро',
+                cityTitle: 'Мерія міста',
+                cityDesc: 'Головний штаб, який керує всіма будівлями та зберігає важливі креслення.',
+                bioDesc: 'Зберігає спадкову інформацію (ДНК) у вигляді хроматину та керує всіма процесами життєдіяльності клітини.',
+                color: '#a855f7',
+                views: ['city', 'plant', 'animal', 'fungus'],
+                pos: {
+                    city: { x: 0.50, y: 0.42 },
+                    plant: { x: 0.30, y: 0.42 },
+                    animal: { x: 0.50, y: 0.45 },
+                    fungus: { x: 0.44, y: 0.45 }
+                }
+            },
+            {
+                id: 'mitochondria',
+                emoji: '⚡',
+                name: 'Мітохондрія',
+                cityTitle: 'Електростанція',
+                cityDesc: 'Виробляє електрику, щоб усе місто світилося і працювало.',
+                bioDesc: '«Енергетична станція» клітини. Під час клітинного дихання синтезує молекули АТФ — універсальну енергію.',
+                color: '#f97316',
+                views: ['city', 'plant', 'animal', 'fungus'],
+                pos: {
+                    city: { x: 0.22, y: 0.30 },
+                    plant: { x: 0.72, y: 0.68 },
+                    animal: { x: 0.73, y: 0.38 },
+                    fungus: { x: 0.70, y: 0.36 }
+                }
+            },
+            {
+                id: 'membrane',
+                emoji: '🧱',
+                name: 'Плазматична мембрана',
+                cityTitle: 'Кордон міста',
+                cityDesc: 'Огороджує місто і вирішує, кого впускати всередину, а кого випускати.',
+                bioDesc: 'Складається з подвійного шару фосфоліпідів. Забезпечує напівпроникність — вибірковий транспорт речовин.',
+                color: '#3b82f6',
+                views: ['city', 'plant', 'animal', 'fungus'],
+                pos: {
+                    city: { x: 0.14, y: 0.74 },
+                    plant: { x: 0.15, y: 0.50 },
+                    animal: { x: 0.18, y: 0.50 },
+                    fungus: { x: 0.18, y: 0.52 }
+                }
+            },
+            {
+                id: 'ribosome',
+                emoji: '🏭',
+                name: 'Рибосоми',
+                cityTitle: 'Фабрика білків',
+                cityDesc: 'Маленькі заводи, де цілий день збирають потрібні деталі для міста.',
+                bioDesc: 'Немембранні органели, що здійснюють синтез білка за матрицею іРНК (процес трансляції).',
+                color: '#ec4899',
+                views: ['city', 'plant', 'animal', 'fungus'],
+                pos: {
+                    city: { x: 0.78, y: 0.30 },
+                    plant: { x: 0.45, y: 0.27 },
+                    animal: { x: 0.32, y: 0.30 },
+                    fungus: { x: 0.33, y: 0.32 }
+                }
+            },
+            {
+                id: 'er',
+                emoji: '🚚',
+                name: 'Ендоплазматична сітка (ЕПС)',
+                cityTitle: 'Дороги та транспорт',
+                cityDesc: 'Мережа доріг і вантажівок, які перевозять товари по всьому місту.',
+                bioDesc: 'Система мембранних каналів, що транспортує речовини та синтезує білки (шорстка) і ліпіди (гладенька).',
+                color: '#06b6d4',
+                views: ['city', 'plant', 'animal', 'fungus'],
+                pos: {
+                    city: { x: 0.32, y: 0.64 },
+                    plant: { x: 0.40, y: 0.60 },
+                    animal: { x: 0.62, y: 0.64 },
+                    fungus: { x: 0.58, y: 0.66 }
+                }
+            },
+            {
+                id: 'golgi',
+                emoji: '📦',
+                name: 'Апарат Гольджі',
+                cityTitle: 'Міська пошта',
+                cityDesc: 'Сортує посилки, пакує їх у коробки і відправляє за точною адресою.',
+                bioDesc: 'Модифікує, сортує та пакує білки й ліпіди у везикули (пухирці) для транспорту всередині або назовні.',
+                color: '#eab308',
+                views: ['city', 'plant', 'animal', 'fungus'],
+                pos: {
+                    city: { x: 0.70, y: 0.64 },
+                    plant: { x: 0.27, y: 0.72 },
+                    animal: { x: 0.33, y: 0.70 },
+                    fungus: { x: 0.32, y: 0.70 }
+                }
+            },
+            {
+                id: 'lysosome',
+                emoji: '♻️',
+                name: 'Лізосоми',
+                cityTitle: 'Переробний завод',
+                cityDesc: 'Збирає сміття та старі деталі, щоб переробити їх на корисну сировину.',
+                bioDesc: 'Містять гідролітичні ферменти, які здійснюють внутрішньоклітинне травлення та розщеплення старих структур.',
+                color: '#84cc16',
+                views: ['city', 'animal'],
+                pos: {
+                    city: { x: 0.50, y: 0.78 },
+                    animal: { x: 0.70, y: 0.72 }
+                }
+            },
+            {
+                id: 'chloroplast',
+                emoji: '☀️',
+                name: 'Хлоропласти',
+                cityTitle: 'Сонячні батареї',
+                cityDesc: 'Ловлять сонячне світло і перетворюють його на їжу для міста.',
+                bioDesc: 'Пластиди рослин, що містять хлорофіл. У них відбувається фотосинтез: утворення глюкози з води й CO₂ на світлі.',
+                color: '#22c55e',
+                views: ['city', 'plant'],
+                pos: {
+                    city: { x: 0.85, y: 0.72 },
+                    plant: { x: 0.75, y: 0.32 }
+                }
+            },
+            {
+                id: 'vacuole',
+                emoji: '💧',
+                name: 'Вакуоля',
+                cityTitle: 'Водосховище',
+                cityDesc: 'Великий резервуар із водою та запасами соків для всього міста.',
+                bioDesc: 'Порожнина з клітинним соком. Підтримує тургор (тиск) у рослинах і накопичує запасні речовини.',
+                color: '#38bdf8',
+                views: ['plant', 'fungus'],
+                pos: {
+                    plant: { x: 0.58, y: 0.50 },
+                    fungus: { x: 0.63, y: 0.50 }
+                }
+            }
+        ];
+
+        // ==================== ПИТАННЯ ВІКТОРИНИ ====================
+        const QUIZ_QUESTIONS = [
+            {
+                emoji: '⚡',
+                q: 'Клітині терміново потрібна енергія у вигляді молекул АТФ для м\'язового скорочення. Яка органела забезпечить клітинне дихання?',
+                correct: 'mitochondria',
+                options: ['mitochondria', 'ribosome', 'golgi', 'vacuole']
+            },
+            {
+                emoji: '🏛️',
+                q: 'Де зберігається спадкова інформація (молекули ДНК), яка керує всіма процесами в еукаріотичній клітині?',
+                correct: 'nucleus',
+                options: ['membrane', 'nucleus', 'lysosome', 'er']
+            },
+            {
+                emoji: '☀️',
+                q: 'Завдяки якій органелі рослинні клітини здатні до фотосинтезу — утворення глюкози з вуглекислого газу та води на світлі?',
+                correct: 'chloroplast',
+                options: ['mitochondria', 'chloroplast', 'lysosome', 'ribosome']
+            },
+            {
+                emoji: '🏭',
+                q: 'Які немембранні органели безпосередньо здійснюють синтез білка за матрицею іРНК?',
+                correct: 'ribosome',
+                options: ['golgi', 'vacuole', 'ribosome', 'membrane']
+            },
+            {
+                emoji: '♻️',
+                q: 'У клітину потрапили бактерії, або зносилися старі структури. Яка органела розщепить їх за допомогою гідролітичних ферментів?',
+                correct: 'lysosome',
+                options: ['lysosome', 'chloroplast', 'nucleus', 'er']
+            },
+            {
+                emoji: '📦',
+                q: 'Синтезовані білки потрібно відсортувати, модифікувати й упакувати в пухирці (везикули) для відправки на експорт. Хто це зробить?',
+                correct: 'golgi',
+                options: ['ribosome', 'golgi', 'mitochondria', 'membrane']
+            },
+            {
+                emoji: '🧱',
+                q: 'Яка структура завдяки подвійному шару фосфоліпідів забезпечує вибіркову напівпроникність клітини?',
+                correct: 'membrane',
+                options: ['vacuole', 'nucleus', 'membrane', 'er']
+            },
+            {
+                emoji: '🚚',
+                q: 'Яка розгалужена система мембранних каналів транспортує речовини по всій клітині, немов мережа доріг?',
+                correct: 'er',
+                options: ['er', 'lysosome', 'chloroplast', 'golgi']
+            }
+        ];
+
+        // ==================== СТАН ГРИ ====================
+        let currentView = 'city';
+        let selectedOrgId = 'nucleus';
+        let canvasW = 800;
+        let canvasH = 410;
+        let currentQIndex = 0;
+        let score = 0;
+        let quizLocked = false;
+        let errorTimer = null;
+
+        // DOM елементи
+        const canvas = document.getElementById('cityCanvas');
+        const ctx = canvas.getContext('2d');
+        const cellPhoto = document.getElementById('cellPhoto');
+        const uploadPhotoLabel = document.getElementById('uploadPhotoLabel');
+        const uploadPhotoInput = document.getElementById('uploadPhotoInput');
+        const stepBadge = document.getElementById('stepBadge');
+        const screenLearn = document.getElementById('screenLearn');
+        const screenQuiz = document.getElementById('screenQuiz');
+        const screenEnd = document.getElementById('screenEnd');
+        const learnHint = document.getElementById('learnHint');
+
+        // Твої зображення клітин (можна замінити через кнопку "Вибрати фото")
+        const CELL_PHOTOS = {
+            plant: 'https://fs06.vseosvita.ua/0602aqbw-920c-940x940.jpg',
+            animal: 'https://fs03.vseosvita.ua/030161c8-6b19-472x294.jpg'
+        };
+
+        // ==================== РОЗМІР CANVAS ====================
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvasW = Math.max(300, rect.width);
+            canvasH = Math.max(300, rect.height);
+            canvas.width = canvasW * dpr;
+            canvas.height = canvasH * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            drawScene();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // ==================== МАЛЮВАННЯ МУЛЬТЯШНИХ СЦЕН ====================
+        function roundRect(c, x, y, w, h, r) {
+            c.beginPath();
+            c.moveTo(x + r, y);
+            c.lineTo(x + w - r, y);
+            c.quadraticCurveTo(x + w, y, x + w, y + r);
+            c.lineTo(x + w, y + h - r);
+            c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            c.lineTo(x + r, y + h);
+            c.quadraticCurveTo(x, y + h, x, y + h - r);
+            c.lineTo(x, y + r);
+            c.quadraticCurveTo(x, y, x + r, y);
+            c.closePath();
+        }
+
+        function drawCloud(x, y, s) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(s, s);
+            // М'яка тінь хмари
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+            ctx.beginPath();
+            ctx.ellipse(22, 16, 36, 10, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const cGrad = ctx.createLinearGradient(0, -25, 0, 18);
+            cGrad.addColorStop(0, '#ffffff');
+            cGrad.addColorStop(1, '#e2e8f0');
+            ctx.fillStyle = cGrad;
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, 18, 0, Math.PI * 2);
+            ctx.arc(20, -8, 23, 0, Math.PI * 2);
+            ctx.arc(43, -1, 18, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawTree(x, y, s) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(s, s);
+            // Тінь під деревом
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
+            ctx.beginPath();
+            ctx.ellipse(0, 14, 16, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+            // Стовбур
+            ctx.fillStyle = '#92400e';
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2.5;
+            roundRect(ctx, -5, -2, 10, 16, 3);
+            ctx.fill();
+            ctx.stroke();
+            // Крона
+            const tGrad = ctx.createRadialGradient(-5, -16, 3, 0, -10, 18);
+            tGrad.addColorStop(0, '#4ade80');
+            tGrad.addColorStop(1, '#15803d');
+            ctx.fillStyle = tGrad;
+            ctx.beginPath();
+            ctx.arc(0, -12, 15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            // Блік на кроні
+            ctx.fillStyle = 'rgba(255,255,255,0.28)';
+            ctx.beginPath();
+            ctx.arc(-5, -17, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawBush(x, y, s) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(s, s);
+            ctx.fillStyle = '#16a34a';
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(-10, 0, 9, 0, Math.PI * 2);
+            ctx.arc(0, -5, 11, 0, Math.PI * 2);
+            ctx.arc(10, 0, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawFlower(x, y, color) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = color;
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1.5;
+            for (let i = 0; i < 5; i++) {
+                const a = (i * Math.PI * 2) / 5;
+                ctx.beginPath();
+                ctx.arc(Math.cos(a) * 4, Math.sin(a) * 4, 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawBird(x, y, s) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(s, s);
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2.5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-10, 0);
+            ctx.quadraticCurveTo(-5, -8, 0, -2);
+            ctx.quadraticCurveTo(5, -8, 10, 0);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawCityBackground() {
+            // Деталізоване небо
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, canvasH);
+            skyGrad.addColorStop(0, '#0ea5e9');
+            skyGrad.addColorStop(0.45, '#bae6fd');
+            skyGrad.addColorStop(1, '#dcfce7');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, canvasW, canvasH);
+
+            // Сонце з променями та м'яким сяйвом
+            ctx.save();
+            const sunX = canvasW * 0.88;
+            const sunY = 58;
+            const halo = ctx.createRadialGradient(sunX, sunY, 18, sunX, sunY, 85);
+            halo.addColorStop(0, 'rgba(253, 224, 71, 0.65)');
+            halo.addColorStop(1, 'rgba(253, 224, 71, 0)');
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, 85, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.6)';
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            for (let i = 0; i < 8; i++) {
+                const a = (i * Math.PI) / 4;
+                ctx.beginPath();
+                ctx.moveTo(sunX + Math.cos(a) * 38, sunY + Math.sin(a) * 38);
+                ctx.lineTo(sunX + Math.cos(a) * 52, sunY + Math.sin(a) * 52);
+                ctx.stroke();
+            }
+
+            const sunGrad = ctx.createRadialGradient(sunX - 8, sunY - 8, 5, sunX, sunY, 30);
+            sunGrad.addColorStop(0, '#fef08a');
+            sunGrad.addColorStop(1, '#f59e0b');
+            ctx.fillStyle = sunGrad;
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, 30, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+
+            drawCloud(canvasW * 0.14, 52, 0.85);
+            drawCloud(canvasW * 0.62, 42, 0.72);
+            drawCloud(canvasW * 0.40, 68, 0.52);
+
+            drawBird(canvasW * 0.28, 72, 0.9);
+            drawBird(canvasW * 0.33, 62, 0.7);
+            drawBird(canvasW * 0.73, 88, 0.8);
+
+            // Дальні пагорби для глибини
+            ctx.fillStyle = '#86efac';
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(canvasW * 0.25, canvasH * 0.58, canvasW * 0.35, canvasH * 0.34, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.ellipse(canvasW * 0.78, canvasH * 0.60, canvasW * 0.36, canvasH * 0.35, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Головний зелений острів міста
+            const groundGrad = ctx.createRadialGradient(canvasW / 2, canvasH * 0.45, 40, canvasW / 2, canvasH * 0.68, canvasW * 0.56);
+            groundGrad.addColorStop(0, '#4ade80');
+            groundGrad.addColorStop(1, '#16a34a');
+            ctx.fillStyle = groundGrad;
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.ellipse(canvasW / 2, canvasH * 0.68, canvasW * 0.56, canvasH * 0.48, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Декоративні дерева, кущі та квіти навколо міста
+            drawTree(canvasW * 0.08, canvasH * 0.52, 0.92);
+            drawTree(canvasW * 0.92, canvasH * 0.50, 0.96);
+            drawTree(canvasW * 0.37, canvasH * 0.29, 0.74);
+            drawTree(canvasW * 0.64, canvasH * 0.30, 0.72);
+            drawTree(canvasW * 0.22, canvasH * 0.84, 0.82);
+            drawTree(canvasW * 0.78, canvasH * 0.86, 0.84);
+
+            drawBush(canvasW * 0.14, canvasH * 0.58, 0.85);
+            drawBush(canvasW * 0.87, canvasH * 0.58, 0.8);
+            drawBush(canvasW * 0.42, canvasH * 0.74, 0.7);
+            drawBush(canvasW * 0.60, canvasH * 0.76, 0.75);
+
+            drawFlower(canvasW * 0.19, canvasH * 0.48, '#f472b6');
+            drawFlower(canvasW * 0.26, canvasH * 0.78, '#fde047');
+            drawFlower(canvasW * 0.45, canvasH * 0.65, '#f87171');
+            drawFlower(canvasW * 0.62, canvasH * 0.48, '#c084fc');
+            drawFlower(canvasW * 0.75, canvasH * 0.78, '#fb923c');
+            drawFlower(canvasW * 0.82, canvasH * 0.48, '#f472b6');
+
+            // Дорога (ЕПС) з бордюрами
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            const drawRoadPath = () => {
+                ctx.beginPath();
+                ctx.moveTo(canvasW * 0.22, canvasH * 0.30);
+                ctx.lineTo(canvasW * 0.50, canvasH * 0.42);
+                ctx.lineTo(canvasW * 0.78, canvasH * 0.30);
+                ctx.moveTo(canvasW * 0.50, canvasH * 0.42);
+                ctx.lineTo(canvasW * 0.32, canvasH * 0.64);
+                ctx.lineTo(canvasW * 0.70, canvasH * 0.64);
+            };
+            // Бордюр
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 34;
+            drawRoadPath();
+            ctx.stroke();
+            // Асфальт
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 26;
+            drawRoadPath();
+            ctx.stroke();
+            // Розмітка
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([10, 10]);
+            drawRoadPath();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawCellBackground(type) {
+            // Світлий фон
+            ctx.fillStyle = type === 'plant' ? '#dcfce7' : (type === 'animal' ? '#fce7f3' : '#fef3c7');
+            ctx.fillRect(0, 0, canvasW, canvasH);
+
+            const cx = canvasW / 2;
+            const cy = canvasH / 2;
+
+            ctx.save();
+            if (type === 'plant') {
+                // Клітинна стінка (прямокутна мультяшна)
+                const w = Math.min(canvasW * 0.82, 620);
+                const h = Math.min(canvasH * 0.82, 320);
+                ctx.fillStyle = '#22c55e';
+                ctx.strokeStyle = '#14532d';
+                ctx.lineWidth = 6;
+                roundRect(ctx, cx - w / 2, cy - h / 2, w, h, 42);
+                ctx.fill();
+                ctx.stroke();
+
+                // Цитоплазма
+                ctx.fillStyle = '#bbf7d0';
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 4;
+                roundRect(ctx, cx - w / 2 + 16, cy - h / 2 + 16, w - 32, h - 32, 30);
+                ctx.fill();
+                ctx.stroke();
+            } else if (type === 'animal') {
+                // Мембрана тваринної клітини (округлий міхур)
+                const rx = Math.min(canvasW * 0.41, 310);
+                const ry = Math.min(canvasH * 0.42, 165);
+                ctx.fillStyle = '#f9a8d4';
+                ctx.strokeStyle = '#831843';
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Цитоплазма
+                ctx.fillStyle = '#fdf2f8';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, rx - 14, ry - 14, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                // Клітина гриба (овал із хітиновою стінкою)
+                const rx = Math.min(canvasW * 0.40, 290);
+                const ry = Math.min(canvasH * 0.41, 160);
+                ctx.fillStyle = '#d97706';
+                ctx.strokeStyle = '#451a03';
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Цитоплазма
+                ctx.fillStyle = '#fef3c7';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, rx - 16, ry - 16, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function getVisibleOrganelles() {
+            return ORGANELLES.filter(o => o.views.includes(currentView));
+        }
+
+        function getOrgCoords(org) {
+            const p = org.pos[currentView];
+            return { x: p.x * canvasW, y: p.y * canvasH };
+        }
+
+        function drawOrganelleNode(org) {
+            const { x, y } = getOrgCoords(org);
+            const isSelected = org.id === selectedOrgId;
+            const radius = isSelected ? 35 : 29;
+
+            ctx.save();
+            // М'яка тінь
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+            ctx.beginPath();
+            ctx.ellipse(x, y + radius * 0.78, radius * 0.95, radius * 0.36, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Виділення активного об'єкта
+            if (isSelected) {
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.arc(x, y, radius + 7, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.strokeStyle = 'rgba(254, 240, 138, 0.6)';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(x, y, radius + 12, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // Об'ємний градієнт для кружка-органели
+            const orbGrad = ctx.createRadialGradient(x - radius * 0.35, y - radius * 0.35, radius * 0.12, x, y, radius);
+            orbGrad.addColorStop(0, '#ffffff');
+            orbGrad.addColorStop(0.28, org.color);
+            orbGrad.addColorStop(1, org.color);
+            ctx.fillStyle = orbGrad;
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Внутрішній ободок для об'єму
+            ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(x, y, radius - 4, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Подвійний блік
+            ctx.fillStyle = 'rgba(255,255,255,0.5)';
+            ctx.beginPath();
+            ctx.ellipse(x - radius * 0.32, y - radius * 0.34, radius * 0.28, radius * 0.14, -0.6, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Емодзі
+            ctx.font = `${isSelected ? 30 : 25}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(org.emoji, x, y + 1);
+
+            // Підпис знизу
+            const label = currentView === 'city' ? org.cityTitle : org.name;
+            ctx.font = '800 12px Nunito, sans-serif';
+            const tw = ctx.measureText(label).width;
+            const bx = x - tw / 2 - 9;
+            const by = y + radius + 7;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.2)';
+            roundRect(ctx, bx, by + 3, tw + 18, 22, 10);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2.5;
+            roundRect(ctx, bx, by, tw + 18, 22, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.fillText(label, x, by + 11.5);
+            ctx.restore();
+        }
+
+        function drawScene() {
+            if (currentView === 'city') {
+                drawCityBackground();
+            } else {
+                drawCellBackground(currentView);
+            }
+            getVisibleOrganelles().forEach(drawOrganelleNode);
+        }
+
+        // ==================== ІНТЕРАКТИВНІСТЬ CANVAS ====================
+        function updateInfoCard(org) {
+            if (!org) return;
+            selectedOrgId = org.id;
+            document.getElementById('infoEmoji').textContent = org.emoji;
+            document.getElementById('infoTitle').textContent = org.name;
+            document.getElementById('infoCity').textContent = `${org.cityTitle}: ${org.cityDesc}`;
+            document.getElementById('infoBio').textContent = org.bioDesc;
+            const card = document.getElementById('infoCard');
+            card.classList.remove('pop-in');
+            void card.offsetWidth;
+            card.classList.add('pop-in');
+            drawScene();
+        }
+
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left;
+            const my = e.clientY - rect.top;
+
+            let hit = null;
+            for (const org of getVisibleOrganelles()) {
+                const { x, y } = getOrgCoords(org);
+                const dist = Math.hypot(mx - x, my - y);
+                if (dist <= 38) {
+                    hit = org;
+                    break;
+                }
+            }
+            if (hit) updateInfoCard(hit);
+        });
+
+        // Перемикач вкладок
+        document.querySelectorAll('.view-tab').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.view-tab').forEach(b => b.classList.remove('active-tab'));
+                btn.classList.add('active-tab');
+                currentView = btn.dataset.view;
+
+                const hints = {
+                    city: '👆 Натискай на будівлі міста, щоб запам\'ятати асоціації!',
+                    plant: '🌿 Схема будови рослинної клітини',
+                    animal: '🐾 Схема будови тваринної клітини'
+                };
+                learnHint.textContent = hints[currentView];
+
+                if (CELL_PHOTOS[currentView]) {
+                    // Показуємо конкретне фото клітини без кнопок поверх
+                    canvas.classList.add('hidden');
+                    cellPhoto.src = CELL_PHOTOS[currentView];
+                    cellPhoto.classList.remove('hidden');
+                    uploadPhotoLabel.classList.remove('hidden');
+                } else {
+                    // Показуємо інтерактивне мультяшне місто
+                    cellPhoto.classList.add('hidden');
+                    uploadPhotoLabel.classList.add('hidden');
+                    canvas.classList.remove('hidden');
+                    const visible = getVisibleOrganelles();
+                    if (!visible.some(o => o.id === selectedOrgId)) {
+                        updateInfoCard(visible[0]);
+                    } else {
+                        drawScene();
+                    }
+                }
+            });
+        });
+
+        // Завантаження фото прямо з пристрою для поточної вкладки (Рослина / Тварина)
+        uploadPhotoInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                if (currentView === 'plant' || currentView === 'animal') {
+                    CELL_PHOTOS[currentView] = ev.target.result;
+                    cellPhoto.src = ev.target.result;
+                }
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        });
+
+        // ==================== ВІКТОРИНА (ЕКРАН 2) ====================
+        function showScreen(screen) {
+            screenLearn.classList.add('hidden');
+            screenQuiz.classList.add('hidden');
+            screenEnd.classList.add('hidden');
+            screen.classList.remove('hidden');
+            screen.classList.add('flex');
+        }
+
+        function renderQuestion() {
+            quizLocked = false;
+            const q = QUIZ_QUESTIONS[currentQIndex];
+            document.getElementById('quizCounter').textContent = `Питання ${currentQIndex + 1} / ${QUIZ_QUESTIONS.length}`;
+            document.getElementById('quizScore').textContent = `⭐ Бали: ${score}`;
+            document.getElementById('quizProgressBar').style.width = `${((currentQIndex + 1) / QUIZ_QUESTIONS.length) * 100}%`;
+            document.getElementById('quizEmoji').textContent = q.emoji;
+            document.getElementById('quizQuestion').textContent = q.q;
+
+            const fb = document.getElementById('quizFeedback');
+            fb.classList.add('hidden');
+
+            const optsWrap = document.getElementById('quizOptions');
+            optsWrap.innerHTML = '';
+
+            // Перемішуємо 4 варіанти
+            const shuffled = [...q.options].sort(() => Math.random() - 0.5);
+            shuffled.forEach(orgId => {
+                const org = ORGANELLES.find(o => o.id === orgId);
+                const btn = document.createElement('button');
+                btn.className = 'toon-btn bg-white hover:bg-amber-100 text-slate-900 p-3.5 text-left flex items-center gap-3 text-base';
+                btn.innerHTML = `<span class="text-2xl">${org.emoji}</span><span>${org.name}</span>`;
+                btn.addEventListener('click', () => handleAnswer(org, q, btn));
+                optsWrap.appendChild(btn);
+            });
+        }
+
+        function handleAnswer(selectedOrg, q, btn) {
+            if (quizLocked) return;
+            const fb = document.getElementById('quizFeedback');
+            if (errorTimer) {
+                clearTimeout(errorTimer);
+                errorTimer = null;
+            }
+
+            if (selectedOrg.id === q.correct) {
+                quizLocked = true;
+                score += 1;
+                btn.classList.remove('bg-white');
+                btn.classList.add('bg-emerald-300');
+                fb.className = 'mt-4 p-3.5 rounded-2xl border-3 border-slate-800 font-extrabold text-center text-sm sm:text-base bg-emerald-200 text-emerald-950 pop-in';
+                fb.textContent = `✅ Правильно! ${selectedOrg.name} — ${selectedOrg.cityTitle}!`;
+                fb.classList.remove('hidden');
+
+                setTimeout(() => {
+                    if (currentQIndex < QUIZ_QUESTIONS.length - 1) {
+                        currentQIndex++;
+                        renderQuestion();
+                    } else {
+                        openFinishScreen();
+                    }
+                }, 1100);
+            } else {
+                btn.classList.remove('bg-white');
+                btn.classList.add('bg-rose-200');
+                fb.className = 'mt-4 p-3.5 rounded-2xl border-3 border-slate-800 font-extrabold text-center text-sm sm:text-base bg-rose-200 text-rose-950 pop-in';
+                fb.textContent = `❌ Не зовсім! Спробуй інший варіант.`;
+                fb.classList.remove('hidden');
+
+                // Плашка зникає рівно через 1 секунду
+                errorTimer = setTimeout(() => {
+                    fb.classList.add('hidden');
+                    btn.classList.remove('bg-rose-200');
+                    btn.classList.add('bg-white');
+                }, 1000);
+            }
+        }
+
+        document.getElementById('btnStartQuiz').addEventListener('click', () => {
+            currentQIndex = 0;
+            score = 0;
+            stepBadge.textContent = 'Екран 2 з 3: Вікторина';
+            showScreen(screenQuiz);
+            renderQuestion();
+        });
+
+        document.getElementById('btnBackToLearn').addEventListener('click', () => {
+            stepBadge.textContent = 'Екран 1 з 3: Навчання';
+            showScreen(screenLearn);
+            resizeCanvas();
+        });
+
+        // ==================== ФІНАЛ ТА КОНФЕТТІ (ЕКРАН 3) ====================
+        function launchConfetti() {
+            const cc = document.getElementById('confettiCanvas');
+            const cctx = cc.getContext('2d');
+            cc.width = window.innerWidth;
+            cc.height = window.innerHeight;
+            const colors = ['#f43f5e', '#fbbf24', '#4ade80', '#38bdf8', '#a855f7'];
+            const pieces = Array.from({ length: 85 }, () => ({
+                x: Math.random() * cc.width,
+                y: Math.random() * -cc.height,
+                w: 8 + Math.random() * 8,
+                h: 6 + Math.random() * 8,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                vy: 2 + Math.random() * 3.5,
+                vx: -1.5 + Math.random() * 3,
+                r: Math.random() * Math.PI
+            }));
+
+            let frames = 0;
+            function loop() {
+                cctx.clearRect(0, 0, cc.width, cc.height);
+                pieces.forEach(p => {
+                    p.y += p.vy;
+                    p.x += p.vx;
+                    p.r += 0.08;
+                    if (p.y > cc.height) p.y = -15;
+                    cctx.save();
+                    cctx.translate(p.x, p.y);
+                    cctx.rotate(p.r);
+                    cctx.fillStyle = p.color;
+                    cctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    cctx.restore();
+                });
+                frames++;
+                if (frames < 260) requestAnimationFrame(loop);
+                else cctx.clearRect(0, 0, cc.width, cc.height);
+            }
+            loop();
+        }
+
+        function openFinishScreen() {
+            stepBadge.textContent = 'Екран 3 з 3: Перемога';
+            document.getElementById('finalStats').textContent = `Ти правильно виконав ${score} із ${QUIZ_QUESTIONS.length} завдань!`;
+            showScreen(screenEnd);
+            launchConfetti();
+        }
+
+        document.getElementById('btnRestart').addEventListener('click', () => {
+            stepBadge.textContent = 'Екран 1 з 3: Навчання';
+            showScreen(screenLearn);
+            resizeCanvas();
+        });
+
+        // ==================== ЗАПУСК ====================
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            updateInfoCard(ORGANELLES[0]);
+        });
+    </script>
+</body>
+</html>
